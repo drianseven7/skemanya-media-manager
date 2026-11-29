@@ -151,7 +151,6 @@ async function fetchArticleText(url) {
     return {ok:true,status:'FETCHED',text:text.slice(0,14000),note:'Teks artikel sumber berhasil diambil; kelengkapan tetap perlu diperiksa.'};
   } catch(e) { return {ok:false,status:e.name==='TimeoutError'?'TIMEOUT':'FETCH_FAILED',text:'',note:'Gagal mengambil artikel: '+e.message}; }
 }
-\n
 async function reviewDraft(env, contentId) {
   if (!env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY belum dipasang sebagai Worker Secret.');
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS editorial_reviews (id INTEGER PRIMARY KEY AUTOINCREMENT,content_id INTEGER NOT NULL,verdict TEXT NOT NULL,score INTEGER NOT NULL,findings TEXT NOT NULL,reviewed_at TEXT NOT NULL)`).run();
