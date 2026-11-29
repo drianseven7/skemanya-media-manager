@@ -131,22 +131,22 @@ async function generateDraft(env, newsId) {
 
 
 function decodeArticleEntities(text) {
-  return String(text||'').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&#(\\d+);/g,(_,n)=>String.fromCodePoint(Math.min(Number(n),0x10ffff))).replace(/&#x([0-9a-f]+);/gi,(_,n)=>String.fromCodePoint(Math.min(parseInt(n,16),0x10ffff)));
+  return String(text||'').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Math.min(Number(n),0x10ffff))).replace(/&#x([0-9a-f]+);/gi,(_,n)=>String.fromCodePoint(Math.min(parseInt(n,16),0x10ffff)));
 }
 async function fetchArticleText(url) {
   try {
     const parsed=new URL(url);
     if (!['http:','https:'].includes(parsed.protocol) || parsed.username || parsed.password ||
-        /^(localhost|127\\.|10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[01])\\.|0\\.|169\\.254\\.)/i.test(parsed.hostname) || parsed.hostname.endsWith('.local'))
+        /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|0\.|169\.254\.)/i.test(parsed.hostname) || parsed.hostname.endsWith('.local'))
       return {ok:false,status:'URL_BLOCKED',text:'',note:'URL sumber tidak diizinkan.'};
     const response=await fetch(parsed.toString(),{headers:{'User-Agent':'SKEMANYAResearchBot/1.0','Accept':'text/html,application/xhtml+xml,text/plain;q=0.9'},redirect:'manual',signal:AbortSignal.timeout(12000)});
     if (response.status>=300 && response.status<400) return {ok:false,status:'REDIRECT',text:'',note:'Sumber mengalihkan URL; perlu pemeriksaan manual.'};
     if (!response.ok) return {ok:false,status:'HTTP_'+response.status,text:'',note:'Artikel asli tidak dapat diakses.'};
     const type=response.headers.get('content-type')||'';
-    if (!/text\\/(html|plain)|application\\/(xhtml\\+xml|xml)/i.test(type)) return {ok:false,status:'NOT_ARTICLE',text:'',note:'URL bukan halaman artikel teks.'};
+    if (!/text\/(html|plain)|application\/(xhtml\+xml|xml)/i.test(type)) return {ok:false,status:'NOT_ARTICLE',text:'',note:'URL bukan halaman artikel teks.'};
     let text=await response.text();
-    text=text.slice(0,1200000).replace(/<(script|style|noscript|svg|nav|footer|header|aside|form)[^>]*>[\\s\\S]*?<\\/\\1>/gi,' ').replace(/<[^>]+>/g,' ');
-    text=decodeArticleEntities(text).replace(/\\s+/g,' ').trim();
+    text=text.slice(0,1200000).replace(/<(script|style|noscript|svg|nav|footer|header|aside|form)[^>]*>[\s\S]*?<\/\1>/gi,' ').replace(/<[^>]+>/g,' ');
+    text=decodeArticleEntities(text).replace(/\s+/g,' ').trim();
     if(text.length<500) return {ok:false,status:'TOO_SHORT',text:text.slice(0,1200),note:'Teks artikel terlalu pendek.'};
     return {ok:true,status:'FETCHED',text:text.slice(0,14000),note:'Teks artikel sumber berhasil diambil; kelengkapan tetap perlu diperiksa.'};
   } catch(e) { return {ok:false,status:e.name==='TimeoutError'?'TIMEOUT':'FETCH_FAILED',text:'',note:'Gagal mengambil artikel: '+e.message}; }
@@ -167,7 +167,7 @@ async function reviewDraft(env, contentId) {
   if(!res.ok) throw new Error('Gemini API ('+res.status+'): '+(data.error?.message||'Pemeriksaan gagal.'));
   const raw=data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('').trim();
   if(!raw) throw new Error('AI tidak mengembalikan hasil pemeriksaan.');
-  let result;try{result=JSON.parse(raw.replace(/^`{3}(?:json)?\\s*/i,'').replace(/\\s*`{3}$/,''));}catch{throw new Error('Format hasil pemeriksaan AI tidak valid.');}
+  let result;try{result=JSON.parse(raw.replace(/^`{3}(?:json)?\s*/i,'').replace(/\s*`{3}$/,''));}catch{throw new Error('Format hasil pemeriksaan AI tidak valid.');}
   const verdict=result.verdict==='PASS'&&article.ok?'PASS':'HOLD';
   const score=Math.max(0,Math.min(100,Math.round(Number(result.score)||0)));
   const findings={findings:Array.isArray(result.findings)?result.findings:[],unsupported_claims:Array.isArray(result.unsupported_claims)?result.unsupported_claims:[],supported_facts:Array.isArray(result.supported_facts)?result.supported_facts:[],recommendation:String(result.recommendation||'Periksa ulang secara editorial.'),source_status:article.status,source_note:article.note,source_excerpt:article.text.slice(0,1800),source_url:sourceUrl};
